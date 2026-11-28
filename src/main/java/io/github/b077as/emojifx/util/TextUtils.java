@@ -88,6 +88,7 @@ public class TextUtils {
         List<Object> list = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         StringBuilder sbChain = new StringBuilder();
+        StringBuilder chainText = new StringBuilder(); // the characters behind sbChain, in case they are no emoji
         List<Integer> codePoints = text.codePoints().boxed().collect(Collectors.toList());
         for (int i = 0; i < codePoints.size(); i++) {
             int ch = codePoints.get(i);
@@ -95,16 +96,12 @@ public class TextUtils {
             // if current codepoint is emoji or emoji connector
             // or if current codepoint is not an emoji, but next codepoint is variant separator
             if (isEmoji(ch) || isEmojiConnector(ch) || (!isEmoji(ch) && isVariantSeparator(nch))) {
-                if (sb.length() > 0) {
-                    list.add(sb.toString());
-                    sb.setLength(0);
-                }
-
                 if (sbChain.length() > 0) {
                     sbChain.append("-");
                 }
                 String codePoint = String.format("%04X", ch);
                 sbChain.append(codePoint);
+                chainText.appendCodePoint(ch);
 
                 // stop and search emoji if:
                 // current codepoint is an emoji or emoji connector and:
@@ -128,22 +125,36 @@ public class TextUtils {
                         (ch == 0xE007F) ||
                         (isEmoji(nch) && !isCountryFlag(nch) && !isEmojiConnector(ch))) {
                     String accumulatedCodePoints = sbChain.toString().toUpperCase(Locale.ROOT);
+                    List<Emoji> found = new ArrayList<>();
                     EmojiData.emojiFromCodepoints(accumulatedCodePoints).ifPresentOrElse(
-                            list::add,
+                            found::add,
                             () -> {
                                 if (isSkinTone(ch)) {
                                     // Not all People&Body emojis support skin variation
                                     // If this is the case, split sbChain in two and try to add both emojis:
-                                    EmojiData.emojiFromCodepoints(accumulatedCodePoints.substring(0, codePoint.length())).ifPresent(list::add);
-                                    EmojiData.emojiFromCodepoints(codePoint).ifPresent(list::add);
+                                    EmojiData.emojiFromCodepoints(accumulatedCodePoints.substring(0, codePoint.length())).ifPresent(found::add);
+                                    EmojiData.emojiFromCodepoints(codePoint).ifPresent(found::add);
                                 }
                             });
+                    if (found.isEmpty()) {
+                        // The ranges in isEmoji also hold ordinary characters (curly quotes, dashes, the euro
+                        // sign, kana, ...): whatever is not an emoji stays part of the text.
+                        sb.append(chainText);
+                    } else {
+                        if (sb.length() > 0) {
+                            list.add(sb.toString());
+                            sb.setLength(0);
+                        }
+                        list.addAll(found);
+                    }
                     sbChain.setLength(0);
+                    chainText.setLength(0);
                 }
             } else {
                 sb.appendCodePoint(ch);
             }
         }
+        sb.append(chainText);
         if (sb.length() > 0) {
             list.add(sb.toString());
             sb.setLength(0);

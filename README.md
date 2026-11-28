@@ -25,7 +25,7 @@ emoji-fx started as a fork of [Gluon's emoji library](https://github.com/gluonhq
 <dependency>
     <groupId>io.github.b077as.emojifx</groupId>
     <artifactId>emoji</artifactId>
-    <version>1.0.3</version>
+    <version>1.0.4</version>
 </dependency>
 ```
 
